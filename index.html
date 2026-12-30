@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DPW Requisition — Supplies, Materials &amp; Equipment</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, Arial, sans-serif; margin: 0; padding: 16px; background: #f4f4f4; color: #111; }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 20px; text-align: center; margin: 4px 0 2px; }
+  .sub { text-align: center; color: #555; font-size: 14px; margin-bottom: 16px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 4px; }
+  label:first-child { margin-top: 0; }
+  input, textarea, select { width: 100%; font-size: 17px; padding: 12px; border: 1px solid #bbb; border-radius: 8px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .item { border: 1px solid #ddd; border-radius: 10px; padding: 12px; margin-bottom: 12px; background: #fafafa; }
+  .item-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+  .remove { background: none; border: none; color: #b00020; font-size: 15px; padding: 8px; cursor: pointer; }
+  .nums { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .nums label { margin-top: 10px; }
+  .line-total { font-size: 17px; font-weight: 700; padding: 12px 0; }
+  .grand { display: flex; justify-content: space-between; font-size: 20px; font-weight: 800; padding-top: 8px; }
+  button.big { width: 100%; font-size: 18px; font-weight: 700; padding: 16px; border: none; border-radius: 10px; cursor: pointer; margin-bottom: 10px; }
+  #addItem { background: #e8eef7; color: #123a6d; }
+  #submit { background: #123a6d; color: #fff; }
+  #printBtn, #csvBtn { background: #eee; color: #111; font-size: 16px; }
+  #status { text-align: center; font-size: 15px; padding: 10px; border-radius: 8px; display: none; margin-bottom: 12px; }
+  #status.ok { display: block; background: #e2f2e4; color: #14551f; }
+  #status.err { display: block; background: #fbe3e3; color: #7a1010; }
+  .small { font-size: 13px; color: #666; }
+  .hist { font-size: 14px; border-top: 1px solid #eee; padding: 8px 0; }
+  #printArea { display: none; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .wrap { display: none; }
+    #printArea { display: block; font-family: Georgia, serif; color: #000; padding: 24px; }
+    #printArea h1 { font-size: 22px; letter-spacing: 1px; }
+    #printArea h2 { text-align: center; font-size: 17px; margin: 18px 0; }
+    #printArea table { width: 100%; border-collapse: collapse; margin: 14px 0; }
+    #printArea th, #printArea td { border: 1px solid #000; padding: 7px; font-size: 14px; }
+    #printArea .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 32px; font-size: 15px; }
+    #printArea .sig { margin-top: 56px; font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>CITY OF PITTSBURGH</h1>
+  <div class="sub">Public Works — Requisition for Supplies, Materials &amp; Equipment</div>
+  <div class="sub" style="margin-top:-10px"><strong>How it works:</strong> Submit &rarr; Isaiah reviews &rarr; Ed Cox approves &rarr; ordering</div>
+  <div id="status"></div>
+
+  <div class="card">
+    <div class="row2">
+      <div><label for="date">Date</label><input type="date" id="date"></div>
+      <div><label for="requestedBy">Requested By *</label><input id="requestedBy" placeholder="Your name" autocomplete="name"></div>
+    </div>
+    <label for="tradeDepartment">Department this request is for *</label>
+    <select id="tradeDepartment" required>
+      <option value="">Select department</option>
+      <option>HVAC</option>
+      <option>Carpentry</option>
+      <option>Plumbing</option>
+      <option>Electrical</option>
+      <option>Painting</option>
+      <option>Roofing</option>
+      <option>Locksmith</option>
+      <option>Office</option>
+    </select>
+    <label for="vendorSelect">Vendor <span class="small">(office can fill later)</span></label>
+    <select id="vendorSelect"></select>
+    <input id="vendorOther" placeholder="Type vendor name" style="display:none;margin-top:8px">
+    <p class="small" id="vendorNote" style="display:none">Vendor list coming soon — type the vendor name for now.</p>
+    <div class="row2">
+      <div><label for="po">PO # <span class="small">(optional)</span></label><input id="po"></div>
+      <div><label for="taskNo">Task # <span class="small">(optional)</span></label><input id="taskNo"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div id="items"></div>
+    <button class="big" id="addItem" type="button">+ Add item</button>
+    <div class="grand"><span>Grand Total</span><span id="grandTotal">$0.00</span></div>
+  </div>
+
+  <div class="card">
+    <label for="reason">Reason</label>
+    <textarea id="reason" rows="3" placeholder="What is this for?"></textarea>
+  </div>
+
+  <button class="big" id="submit" type="button">Submit Requisition</button>
+  <button class="big" id="printBtn" type="button">Print / Save PDF</button>
+  <button class="big" id="csvBtn" type="button">Download history (CSV / Excel)</button>
+
+  <div class="card">
+    <strong>Settings</strong>
+    <p class="small">Paste the Google Apps Script Web App URL here (see README). When set, every submitted requisition is also sent to the Google Sheet log. Saved on this device only — or bake it into <code>DEFAULT_SHEET_URL</code> in this file before sharing so crew phones record automatically.</p>
+    <input type="url" id="sheetUrl" placeholder="https://script.google.com/macros/s/.../exec">
+  </div>
+
+  <div class="card">
+    <strong>History on this device</strong>
+    <div id="history"><p class="small">No requisitions yet.</p></div>
+  </div>
+</div>
+
+<div id="printArea"></div>
+
+<script>
+// ====== BAKE THE APPS SCRIPT WEB APP URL HERE BEFORE SHARING ======
+var DEFAULT_SHEET_URL = "https://script.google.com/macros/s/AKfycbyb0oMGDBM56PJKk_t1vxLVdv-L1nek3zwmr4l8gwKvpy4tsSJiQqhTed0i93s4DnBYww/exec";
+// =================================================================
+
+// ====== VENDOR LIST — Isaiah to provide; add names here, e.g. ["Grainger","Home Depot"] ======
+var VENDORS = ["BM Kramer", "Grainger", "Johnstone Supply", "Sherwin Williams", "Standard Air & Lite", "TF Campbell", "Water Heater Distributor", "George M Hall Lumber", "Amazon"];
+// ===========================================================================================
+
+var LS_HISTORY = "dpwRequisitionHistory";
+var LS_URL = "dpwRequisitionSheetUrl";
+
+function money(n){ return "$" + (Math.round(n*100)/100).toFixed(2); }
+function num(v){ var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+function itemRow(){
+  var div = document.createElement("div");
+  div.className = "item";
+  div.innerHTML =
+    '<div class="item-head"><span class="item-title">Item</span>' +
+    '<button type="button" class="remove">✕ Remove</button></div>' +
+    '<label>Category</label>' +
+    '<select class="category"><option>Supplies</option><option>Material</option><option>Equipment</option></select>' +
+    '<label>Description</label>' +
+    '<input class="desc" placeholder="What do you need?">' +
+    '<div class="nums">' +
+      '<div><label>Quantity</label><input class="qty" type="number" inputmode="decimal" min="0" step="any" placeholder="1"></div>' +
+      '<div><label>Unit Cost $</label><input class="cost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></div>' +
+      '<div><label>Total</label><div class="line-total">$0.00</div></div>' +
+    '</div>';
+  div.querySelector(".remove").addEventListener("click", function(){
+    div.remove(); renumber(); recalc();
+  });
+  div.addEventListener("input", recalc);
+  return div;
+}
+
+function renumber(){
+  var rows = document.querySelectorAll("#items .item");
+  rows.forEach(function(r, i){ r.querySelector(".item-title").textContent = "Item " + (i+1); });
+}
+
+function readItems(){
+  var items = [];
+  document.querySelectorAll("#items .item").forEach(function(r){
+    var desc = r.querySelector(".desc").value.trim();
+    var qty = num(r.querySelector(".qty").value);
+    var cost = num(r.querySelector(".cost").value);
+    items.push({ category: r.querySelector(".category").value, description: desc, qty: qty, unitCost: cost, lineTotal: Math.round(qty*cost*100)/100 });
+  });
+  return items;
+}
+
+function recalc(){
+  var grand = 0;
+  document.querySelectorAll("#items .item").forEach(function(r){
+    var total = num(r.querySelector(".qty").value) * num(r.querySelector(".cost").value);
+    r.querySelector(".line-total").textContent = money(total);
+    grand += total;
+  });
+  document.getElementById("grandTotal").textContent = money(grand);
+  return Math.round(grand*100)/100;
+}
+
+function sheetUrl(){ return (localStorage.getItem(LS_URL) || DEFAULT_SHEET_URL || "").trim(); }
+
+function showStatus(msg, ok){
+  var el = document.getElementById("status");
+  el.textContent = msg;
+  el.className = ok ? "ok" : "err";
+  window.scrollTo(0, 0);
+}
+
+function loadHistory(){
+  try { return JSON.parse(localStorage.getItem(LS_HISTORY) || "[]"); } catch(e){ return []; }
+}
+
+function renderHistory(){
+  var list = loadHistory();
+  var el = document.getElementById("history");
+  if (!list.length){ el.innerHTML = '<p class="small">No requisitions yet.</p>'; return; }
+  el.innerHTML = list.slice().reverse().map(function(en){
+    return '<div class="hist"><strong>' + esc(en.date) + '</strong> — ' + esc(en.requestedBy) +
+      (en.tradeDepartment ? ' · ' + esc(en.tradeDepartment) : (en.department ? ' · ' + esc(en.department) : '')) +
+      (en.vendor ? ' · ' + esc(en.vendor) : '') + ' · ' + en.items.length + ' item(s) · ' + money(en.grandTotal) + ' · <strong>' + esc(en.status || 'Submitted') + '</strong></div>';
+  }).join("");
+}
+
+function vendorValue(){
+  var sel = document.getElementById("vendorSelect");
+  if (!VENDORS.length || sel.value === "__other") return document.getElementById("vendorOther").value.trim();
+  return sel.value;
+}
+
+function initVendors(){
+  var sel = document.getElementById("vendorSelect");
+  var other = document.getElementById("vendorOther");
+  if (VENDORS.length){
+    sel.innerHTML = '<option value="">Select vendor (optional)</option>' +
+      VENDORS.map(function(v){ return '<option>' + esc(v) + '</option>'; }).join("") +
+      '<option value="__other">Other (type in)</option>';
+    sel.addEventListener("change", function(){
+      other.style.display = sel.value === "__other" ? "block" : "none";
+    });
+  } else {
+    sel.style.display = "none";
+    other.style.display = "block";
+    document.getElementById("vendorNote").style.display = "block";
+  }
+}
+
+function collect(){
+  var items = readItems().filter(function(i){ return i.description || i.qty || i.unitCost; });
+  var grand = items.reduce(function(s,i){ return s + i.lineTotal; }, 0);
+  return {
+    timestamp: new Date().toISOString(),
+    date: document.getElementById("date").value,
+    po: document.getElementById("po").value.trim(),
+    taskNo: document.getElementById("taskNo").value.trim(),
+    status: "Submitted",
+    vendor: vendorValue(),
+    tradeDepartment: document.getElementById("tradeDepartment").value,
+    requestedBy: document.getElementById("requestedBy").value.trim(),
+    reason: document.getElementById("reason").value.trim(),
+    items: items,
+    grandTotal: Math.round(grand*100)/100
+  };
+}
+
+function validate(en){
+  if (!en.requestedBy) return "Please enter who requested this.";
+  if (!en.tradeDepartment) return "Please select the department this request is for.";
+  var good = en.items.filter(function(i){ return i.description && i.qty > 0; });
+  if (!good.length) return "Add at least one item with a description and quantity.";
+  return "";
+}
+
+document.getElementById("addItem").addEventListener("click", function(){
+  document.getElementById("items").appendChild(itemRow());
+  renumber(); recalc();
+});
+
+document.getElementById("submit").addEventListener("click", function(){
+  var en = collect();
+  var err = validate(en);
+  if (err){ showStatus(err, false); return; }
+  var list = loadHistory(); list.push(en);
+  localStorage.setItem(LS_HISTORY, JSON.stringify(list));
+  renderHistory();
+  var url = sheetUrl();
+  if (url){
+    fetch(url, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(en) })
+      .then(function(){ showStatus("Requisition submitted for review (Isaiah, then Ed Cox approval). Grand total " + money(en.grandTotal) + ".", true); })
+      .catch(function(){ showStatus("Saved on this device, but sending to the Google Sheet failed — check the URL / connection.", false); });
+  } else {
+    showStatus("Requisition saved on this device. Add a Google Sheet URL in Settings to record it for the office.", true);
+  }
+});
+
+function buildPrint(en){
+  var rows = en.items.map(function(i){
+    return "<tr><td>" + esc(i.qty) + "</td><td>" + esc(i.category || "Supplies") + "</td><td>" + esc(i.description) + "</td><td>$" +
+      i.unitCost.toFixed(2) + "</td><td>$" + i.lineTotal.toFixed(2) + "</td></tr>";
+  }).join("");
+  document.getElementById("printArea").innerHTML =
+    "<h1>CITY OF PITTSBURGH</h1>" +
+    "<h2>REQUISITION FOR SUPPLIES, MATERIALS, &amp; EQUIPMENT</h2>" +
+    '<p style="text-align:center;margin-top:-10px">Public Works</p>' +
+    '<div class="fields">' +
+      "<div><strong>PO#:</strong> " + esc(en.po) + "</div>" +
+      "<div><strong>Task #:</strong> " + esc(en.taskNo || en.jobNo || "") + "</div>" +
+      "<div><strong>Date:</strong> " + esc(en.date) + "</div>" +
+      "<div><strong>Vendor:</strong> " + esc(en.vendor) + "</div>" +
+      "<div><strong>Department:</strong> " + esc(en.tradeDepartment || en.department || "") + "</div>" +
+      "<div><strong>Requested By:</strong> " + esc(en.requestedBy) + "</div>" +
+    "</div>" +
+    "<table><tr><th>QUANTITY</th><th>CATEGORY</th><th>DESCRIPTION</th><th>UNIT COST</th><th>TOTAL AMOUNT</th></tr>" +
+    rows +
+    '<tr><td colspan="4" style="text-align:right"><strong>GRAND TOTAL</strong></td><td><strong>$' +
+      en.grandTotal.toFixed(2) + "</strong></td></tr></table>" +
+    "<p><strong>REASON:</strong> " + esc(en.reason) + "</p>" +
+    '<p class="sig">Requested By signature: ________________________________&nbsp;&nbsp; Date: ____________</p>';
+}
+
+document.getElementById("printBtn").addEventListener("click", function(){
+  buildPrint(collect());
+  window.print();
+});
+
+function csvCell(v){
+  var s = String(v==null?"":v);
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s;
+}
+
+document.getElementById("csvBtn").addEventListener("click", function(){
+  var list = loadHistory();
+  if (!list.length){ showStatus("No requisitions on this device yet.", false); return; }
+  var rows = [["Timestamp","Date","PO","Task #","Vendor","Department","Requested By","Category","Qty","Description","Unit Cost","Line Total","Grand Total","Reason"]];
+  list.forEach(function(en){
+    en.items.forEach(function(i){
+      rows.push([en.timestamp,en.date,en.po,(en.taskNo || en.jobNo || ""),en.vendor,(en.tradeDepartment || en.department || ""),en.requestedBy,(i.category || "Supplies"),
+        i.qty,i.description,i.unitCost,i.lineTotal,en.grandTotal,en.reason]);
+    });
+  });
+  var csv = rows.map(function(r){ return r.map(csvCell).join(","); }).join("\r\n");
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = "dpw-requisitions.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+var urlInput = document.getElementById("sheetUrl");
+urlInput.value = localStorage.getItem(LS_URL) || "";
+urlInput.addEventListener("change", function(){
+  localStorage.setItem(LS_URL, urlInput.value.trim());
+  showStatus("Settings saved on this device.", true);
+});
+
+// init
+document.getElementById("date").value = new Date().toISOString().slice(0,10);
+for (var i = 0; i < 3; i++) document.getElementById("items").appendChild(itemRow());
+initVendors(); renumber(); recalc(); renderHistory();
+</script>
+</body>
+</html>
