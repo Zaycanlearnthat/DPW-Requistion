@@ -55,7 +55,7 @@
   <div class="card">
     <div class="row2">
       <div><label for="date">Date</label><input type="date" id="date"></div>
-      <div><label for="requestedBy">Requested By *</label><input id="requestedBy" placeholder="Your name" autocomplete="name"></div>
+      <div><label for="requestedBy">Requested By *</label><select id="requestedBy"></select><input id="requestedByOther" placeholder="Type your name" autocomplete="name" style="display:none;margin-top:8px"></div>
     </div>
     <label for="tradeDepartment">Department this request is for *</label>
     <select id="tradeDepartment" required>
@@ -68,6 +68,8 @@
       <option>Roofing</option>
       <option>Locksmith</option>
       <option>Office</option>
+      <option>Foreman</option>
+      <option>Labor</option>
     </select>
     <label for="vendorSelect">Vendor <span class="small">(office can fill later)</span></label>
     <select id="vendorSelect"></select>
@@ -116,6 +118,19 @@ var DEFAULT_SHEET_URL = "https://script.google.com/macros/s/AKfycbyb0oMGDBM56PJK
 // ====== VENDOR LIST — Isaiah to provide; add names here, e.g. ["Grainger","Home Depot"] ======
 var VENDORS = ["BM Kramer", "Grainger", "Johnstone Supply", "Sherwin Williams", "Standard Air & Lite", "TF Campbell", "Water Heater Distributor", "George M Hall Lumber", "Amazon"];
 // ===========================================================================================
+
+
+// ====== TECHNICIANS by shop — add/remove names here; selecting one auto-sets Department ======
+var TECHNICIANS = {
+  "Carpentry": ["Joseph Burke", "Elijah Sellers Sr.", "Dean Short", "William Taylor", "Richard Jones"],
+  "Painting": ["Conrado Efrain Arredondo Fierro", "John Derbish", "Jeffrey Fike", "Donald Giles", "Michael Ramsden"],
+  "Electrical": ["Richard Cardillo", "Kenneth Griffin", "Anthony Ravida", "Lonnie Rotondo", "Jason Schall"],
+  "HVAC": ["Joshua Franiewski", "Brian Weber", "John Braithwaite", "David Gialanella", "Robert Mingone"],
+  "Plumbing": ["John Moran", "David Payne", "Michael Stazko", "Anthony Miele"],
+  "Foreman": ["Chance Rocco", "James Pack", "Keith Robinson", "Adam Schweizer", "Joseph Jansen", "Maurice White"],
+  "Labor": ["Darian Tyler", "Calvin Akers"]
+};
+// =============================================================================================
 
 var LS_HISTORY = "dpwRequisitionHistory";
 var LS_URL = "dpwRequisitionSheetUrl";
@@ -197,6 +212,33 @@ function renderHistory(){
   }).join("");
 }
 
+
+function requestedByValue(){
+  var sel = document.getElementById("requestedBy");
+  if (sel.value === "__other") return document.getElementById("requestedByOther").value.trim();
+  return sel.value;
+}
+
+function initTechnicians(){
+  var sel = document.getElementById("requestedBy");
+  var other = document.getElementById("requestedByOther");
+  var html = '<option value="">Select your name</option>';
+  Object.keys(TECHNICIANS).forEach(function(shop){
+    html += '<optgroup label="' + esc(shop) + '">' +
+      TECHNICIANS[shop].slice().sort().map(function(name){
+        return '<option value="' + esc(name) + '" data-shop="' + esc(shop) + '">' + esc(name) + '</option>';
+      }).join("") + '</optgroup>';
+  });
+  html += '<option value="__other">Other (type in)</option>';
+  sel.innerHTML = html;
+  sel.addEventListener("change", function(){
+    other.style.display = sel.value === "__other" ? "block" : "none";
+    var opt = sel.options[sel.selectedIndex];
+    var shop = opt ? opt.getAttribute("data-shop") : "";
+    if (shop) document.getElementById("tradeDepartment").value = shop;
+  });
+}
+
 function vendorValue(){
   var sel = document.getElementById("vendorSelect");
   if (!VENDORS.length || sel.value === "__other") return document.getElementById("vendorOther").value.trim();
@@ -231,7 +273,7 @@ function collect(){
     status: "Submitted",
     vendor: vendorValue(),
     tradeDepartment: document.getElementById("tradeDepartment").value,
-    requestedBy: document.getElementById("requestedBy").value.trim(),
+    requestedBy: requestedByValue(),
     reason: document.getElementById("reason").value.trim(),
     items: items,
     grandTotal: Math.round(grand*100)/100
@@ -331,7 +373,7 @@ urlInput.addEventListener("change", function(){
 // init
 document.getElementById("date").value = new Date().toISOString().slice(0,10);
 for (var i = 0; i < 3; i++) document.getElementById("items").appendChild(itemRow());
-initVendors(); renumber(); recalc(); renderHistory();
+initTechnicians(); initVendors(); renumber(); recalc(); renderHistory();
 </script>
 </body>
 </html>
